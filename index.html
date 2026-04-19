@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GovEvo — 政策立案のAI Scientist</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #07091a;
+      --card: #0d1332;
+      --card2: #111840;
+      --border: rgba(255,255,255,0.08);
+      --text: #e8eaf6;
+      --text2: #8892b0;
+      --accent: #00d4ff;
+      --sig-admin: #3b82f6;
+      --sig-friction: #f59e0b;
+      --sig-citizen: #10b981;
+      --hyp-color: #8b5cf6;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(7,9,26,0.90); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px; height: 60px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 1.1rem; font-weight: 700; letter-spacing: -0.5px;
+    }
+    .logo-icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #00d4ff, #8b5cf6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .logo-sub { font-size: 0.72rem; color: var(--text2); font-weight: 400; margin-left: 4px; }
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .city-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 12px; font-size: 0.8rem; cursor: pointer;
+    }
+    .city-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sig-citizen); }
+    .phase-tag {
+      font-size: 0.72rem; padding: 4px 10px; border-radius: 100px;
+      background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.3);
+      color: var(--hyp-color); font-weight: 600;
+    }
+
+    /* ── Signal Status Bar ── */
+    .signal-bar {
+      position: fixed; top: 60px; left: 0; right: 0; z-index: 99;
+      background: rgba(13,19,50,0.95); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: stretch;
+    }
+    .signal-item {
+      flex: 1; padding: 10px 20px;
+      display: flex; align-items: center; gap: 12px;
+      border-right: 1px solid var(--border);
+      transition: background .2s; cursor: default;
+    }
+    .signal-item:last-child { border-right: none; }
+    .signal-item:hover { background: rgba(255,255,255,0.03); }
+    .signal-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      flex-shrink: 0; animation: pulse-signal 2s infinite;
+    }
+    @keyframes pulse-signal {
+      0%,100%{ box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+      50%{ box-shadow: 0 0 0 4px transparent; opacity: 0.8; }
+    }
+    .sig-admin-dot { background: var(--sig-admin); color: var(--sig-admin); }
+    .sig-friction-dot { background: var(--sig-friction); color: var(--sig-friction); }
+    .sig-citizen-dot { background: var(--sig-citizen); color: var(--sig-citizen); }
+    .signal-info { flex: 1; min-width: 0; }
+    .signal-name { font-size: 0.75rem; font-weight: 600; color: var(--text); }
+    .signal-desc { font-size: 0.68rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .signal-count {
+      font-size: 1.1rem; font-weight: 700; text-align: right;
+      line-height: 1;
+    }
+    .signal-count .label { font-size: 0.65rem; color: var(--text2); font-weight: 400; }
+    .sig-admin-val { color: var(--sig-admin); }
+    .sig-friction-val { color: var(--sig-friction); }
+    .sig-citizen-val { color: var(--sig-citizen); }
+
+    /* ── Coverage Gap Banner ── */
+    .coverage-banner {
+      background: rgba(139,92,246,0.08); border-bottom: 1px solid rgba(139,92,246,0.2);
+      padding: 8px 32px; display: flex; align-items: center; gap: 12px;
+      margin-top: 104px; font-size: 0.75rem;
+    }
+    .coverage-icon { font-size: 14px; }
+    .coverage-text { color: var(--text2); flex: 1; }
+    .coverage-text strong { color: #c4b5fd; }
+    .coverage-bar {
+      width: 120px; height: 6px; background: rgba(255,255,255,0.1);
+      border-radius: 3px; overflow: hidden; flex-shrink: 0;
+    }
+    .coverage-fill {
+      height: 100%; background: linear-gradient(90deg, var(--hyp-color), #00d4ff);
+      border-radius: 3px; width: 87%;
+    }
+    .coverage-pct { font-size: 0.72rem; color: #c4b5fd; font-weight: 600; flex-shrink: 0; }
+
+    /* ── Main ── */
+    .main { max-width: 1400px; margin: 0 auto; padding: 32px 40px 80px; }
+
+    /* ── Section Header ── */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;
+    }
+    .section-title { font-size: 1.1rem; font-weight: 700; }
+    .section-title span { color: var(--accent); }
+    .section-meta { font-size: 0.78rem; color: var(--text2); }
+
+    /* ── Resonance Filter ── */
+    .resonance-filter { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .res-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 14px; border-radius: 100px; font-size: 0.75rem; font-weight: 500;
+      border: 1px solid var(--border); background: var(--card);
+      color: var(--text2); cursor: pointer; transition: all .2s;
+    }
+    .res-btn.active, .res-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.25); background: var(--card2); }
+    .res-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* ── Issue Cards ── */
+    .issues-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; margin-bottom: 60px; }
+
+    .issue-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+      cursor: pointer; transition: transform .2s, border-color .2s, box-shadow .2s;
+      position: relative; overflow: hidden;
+    }
+    .issue-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,0.15);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    .evo-stage-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    }
+    .stage-seed { background: linear-gradient(90deg, var(--sig-friction), transparent); }
+    .stage-growing { background: linear-gradient(90deg, var(--sig-friction), var(--sig-admin)); }
+    .stage-peak { background: linear-gradient(90deg, var(--sig-admin), var(--sig-citizen), var(--hyp-color)); }
+    .stage-policy { background: linear-gradient(90deg, var(--hyp-color), #00d4ff); }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; gap: 8px; }
+
+    .resonance-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.68rem; font-weight: 700; padding: 3px 8px;
+      border-radius: 6px; letter-spacing: 0.3px;
+    }
+    .res-triple {
+      background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.3); color: var(--accent);
+    }
+    .res-silent {
+      background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.3); color: var(--sig-admin);
+    }
+    .res-friction {
+      background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); color: var(--sig-friction);
+    }
+    .res-citizen {
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: var(--sig-citizen);
+    }
+
+    .evo-stage {
+      font-size: 0.68rem; padding: 3px 8px; border-radius: 6px; font-weight: 600;
+      background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.25); color: var(--hyp-color);
+    }
+
+    .issue-title { font-size: 1rem; font-weight: 600; margin-bottom: 6px; line-height: 1.4; }
+    .issue-desc { font-size: 0.82rem; color: var(--text2); line-height: 1.65; margin-bottom: 14px; }
+
+    /* Signal mini-indicators */
+    .signal-indicators { display: flex; gap: 6px; margin-bottom: 14px; }
+    .sig-ind {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 0.68rem; padding: 3px 8px; border-radius: 6px;
+    }
+    .sig-ind.active { opacity: 1; }
+    .sig-ind.inactive { opacity: 0.25; }
+    .sig-ind .s-dot { width: 5px; height: 5px; border-radius: 50%; }
+    .sig-ind.admin { background: rgba(59,130,246,0.1); color: var(--sig-admin); }
+    .sig-ind.friction { background: rgba(245,158,11,0.1); color: var(--sig-friction); }
+    .sig-ind.citizen { background: rgba(16,185,129,0.1); color: var(--sig-citizen); }
+
+    /* Impact score */
+    .impact-row { display: flex; align-items: center; justify-content: space-between; }
+    .impact-score {
+      display: flex; align-items: baseline; gap: 4px;
+    }
+    .impact-num { font-size: 1.6rem; font-weight: 700; color: var(--text); line-height: 1; }
+    .impact-ci { font-size: 0.7rem; color: var(--text2); }
+    .impact-suffix { font-size: 0.75rem; color: var(--text2); }
+
+    .hyp-count {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.75rem; color: var(--hyp-color);
+      background: rgba(139,92,246,0.1); border-radius: 6px; padding: 4px 8px;
+    }
+
+    .impact-stars { display: flex; gap: 2px; margin-top: 2px; }
+    .star { width: 10px; height: 10px; border-radius: 50%; }
+    .star.on { background: var(--sig-friction); }
+    .star.off { background: rgba(255,255,255,0.15); }
+
+    /* ── Hypothesis Evolution Section ── */
+    .evo-section { margin-bottom: 60px; }
+    .evo-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden;
+    }
+    .evo-header {
+      padding: 20px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .evo-title { font-size: 0.95rem; font-weight: 600; }
+    .evo-title .evo-issue-name { color: var(--accent); }
+    .evo-body { padding: 24px; }
+
+    /* Timeline */
+    .timeline { position: relative; padding-left: 24px; }
+    .timeline::before {
+      content: ''; position: absolute; left: 7px; top: 8px; bottom: 8px;
+      width: 2px; background: var(--border);
+    }
+    .tl-item { position: relative; padding-bottom: 24px; }
+    .tl-item:last-child { padding-bottom: 0; }
+    .tl-dot {
+      position: absolute; left: -24px; top: 4px;
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--bg); display: flex; align-items: center; justify-content: center;
+    }
+    .tl-dot.admin { background: var(--sig-admin); }
+    .tl-dot.friction { background: var(--sig-friction); }
+    .tl-dot.citizen { background: var(--sig-citizen); }
+    .tl-dot.hyp { background: var(--hyp-color); }
+    .tl-dot.feedback { background: #00d4ff; }
+
+    .tl-time { font-size: 0.68rem; color: var(--text2); margin-bottom: 3px; }
+    .tl-label { font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; }
+    .tl-detail { font-size: 0.78rem; color: var(--text2); line-height: 1.55; }
+    .tl-signal-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.68rem; font-weight: 600; padding: 2px 7px;
+      border-radius: 4px; margin-bottom: 5px;
+    }
+
+    /* Hypothesis variants */
+    .hyp-variants { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .hyp-variant {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px;
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .hyp-variant.survivor {
+      border-color: rgba(139,92,246,0.35);
+      background: rgba(139,92,246,0.07);
+    }
+    .hyp-variant.eliminated { opacity: 0.45; }
+    .hyp-rank {
+      font-size: 0.7rem; font-weight: 700; color: var(--hyp-color);
+      background: rgba(139,92,246,0.15); border-radius: 4px;
+      padding: 2px 6px; white-space: nowrap; flex-shrink: 0; margin-top: 1px;
+    }
+    .hyp-rank.dead { color: var(--text2); background: var(--card); }
+    .hyp-text { font-size: 0.8rem; color: var(--text); line-height: 1.55; flex: 1; }
+    .hyp-fitness {
+      display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 2px;
+    }
+    .hyp-score { font-size: 0.95rem; font-weight: 700; color: var(--hyp-color); }
+    .hyp-score.dead { color: var(--text2); }
+    .hyp-trend { font-size: 0.65rem; color: #10b981; }
+    .hyp-trend.down { color: #ef4444; }
+
+    /* Fitness chart mini */
+    .fitness-mini {
+      display: flex; align-items: flex-end; gap: 3px; height: 32px;
+    }
+    .fitness-bar {
+      width: 8px; border-radius: 2px; transition: height .3s;
+      background: var(--hyp-color); opacity: 0.7;
+    }
+    .fitness-bar.peak { opacity: 1; background: var(--accent); }
+
+    /* ── Issue Nexus Map ── */
+    .nexus-section { margin-bottom: 60px; }
+    .nexus-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden;
+    }
+    .nexus-header {
+      padding: 20px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    #nexusCanvas { width: 100%; height: 420px; display: block; cursor: grab; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+      z-index: 300; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px; padding: 32px; max-width: 680px; width: 100%;
+      max-height: 88vh; overflow-y: auto; position: relative;
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px;
+      background: var(--card2); border: 1px solid var(--border);
+      color: var(--text2); border-radius: 8px; width: 32px; height: 32px;
+      cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-close:hover { color: var(--text); }
+    .modal-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+    .modal-meta { font-size: 0.8rem; color: var(--text2); margin-bottom: 20px; }
+    .modal-section { margin-bottom: 20px; }
+    .modal-section-title {
+      font-size: 0.75rem; font-weight: 700; color: var(--text2);
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;
+    }
+
+    /* Impact Score detail */
+    .impact-detail {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .impact-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+    .impact-big .num { font-size: 2.4rem; font-weight: 700; color: var(--text); }
+    .impact-big .ci { font-size: 0.85rem; color: var(--text2); }
+    .impact-axes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .impact-axis { }
+    .axis-label { font-size: 0.68rem; color: var(--text2); margin-bottom: 4px; }
+    .axis-bar { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+    .axis-fill { height: 100%; border-radius: 3px; }
+    .axis-val { font-size: 0.72rem; color: var(--text); margin-top: 3px; font-weight: 600; }
+
+    .data-source-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ds-badge {
+      font-size: 0.7rem; padding: 3px 8px; border-radius: 6px;
+      background: var(--card2); border: 1px solid var(--border); color: var(--text2);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+    /* Animations */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .issue-card { animation: fadeInUp .4s ease both; }
+    .issue-card:nth-child(1) { animation-delay: .05s; }
+    .issue-card:nth-child(2) { animation-delay: .10s; }
+    .issue-card:nth-child(3) { animation-delay: .15s; }
+    .issue-card:nth-child(4) { animation-delay: .20s; }
+    .issue-card:nth-child(5) { animation-delay: .25s; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .blink { animation: blink 1.8s infinite; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚗</div>
+    GovEvo
+    <span class="logo-sub">政策立案のAI Scientist</span>
+  </div>
+  <div class="header-right">
+    <div class="city-badge">
+      <div class="dot"></div>
+      A市（人口42万）
+      <span style="color:var(--text2);font-size:10px;margin-left:2px;">▾</span>
+    </div>
+    <span class="phase-tag">Phase 1 実証中</span>
+  </div>
+</header>
+
+<!-- Signal Status Bar -->
+<div class="signal-bar">
+  <div class="signal-item">
+    <div class="signal-dot sig-admin-dot blink"></div>
+    <div class="signal-info">
+      <div class="signal-name">Signal 1 — Admin Data</div>
+      <div class="signal-desc">生活保護・救急搬送・孤独死届出・不登校記録</div>
+    </div>
+    <div class="signal-count">
+      <div class="sig-admin-val">2,847</div>
+      <div class="label">今月の変化点</div>
+    </div>
+  </div>
+  <div class="signal-item">
+    <div class="signal-dot sig-friction-dot blink" style="animation-delay:.6s"></div>
+    <div class="signal-info">
+      <div class="signal-name">Signal 2 — 生活摩擦テキスト</div>
+      <div class="signal-desc">SNS暗黙的不満・議事録・市民相談記録</div>
+    </div>
+    <div class="signal-count">
+      <div class="sig-friction-val">18,423</div>
+      <div class="label">今週の抽出テキスト</div>
+    </div>
+  </div>
+  <div class="signal-item">
+    <div class="signal-dot sig-citizen-dot blink" style="animation-delay:1.2s"></div>
+    <div class="signal-info">
+      <div class="signal-name">Signal 3 — 市民直接投稿</div>
+      <div class="signal-desc">市民参加ポータル（台湾Join型）</div>
+    </div>
+    <div class="signal-count">
+      <div class="sig-citizen-val">342</div>
+      <div class="label">アクティブ提案</div>
+    </div>
+  </div>
+</div>
+
+<!-- Coverage Gap Banner -->
+<div class="coverage-banner">
+  <span class="coverage-icon">⚠️</span>
+  <div class="coverage-text">
+    このスコアは<strong>住民登録のある約37万人</strong>のデータに基づく推定です。住民登録のない方・行政と断絶した方など推定5万人（13%）は現フェーズでは未捕捉。
+  </div>
+  <div class="coverage-bar"><div class="coverage-fill"></div></div>
+  <div class="coverage-pct">カバレッジ 87%</div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Issue Cards Section -->
+  <div class="section-header">
+    <div class="section-title">検出済み政策課題 — <span>仮説進化中</span></div>
+    <div class="section-meta">最終更新: 2時間前</div>
+  </div>
+
+  <!-- Resonance Filter -->
+  <div class="resonance-filter">
+    <button class="res-btn active" onclick="filterCards('all')">
+      <div class="res-dot" style="background:var(--accent)"></div> すべて
+    </button>
+    <button class="res-btn" onclick="filterCards('triple')">
+      <div class="res-dot" style="background:var(--accent)"></div> 3シグナル共鳴
+    </button>
+    <button class="res-btn" onclick="filterCards('silent')">
+      <div class="res-dot" style="background:var(--sig-admin)"></div> Silent Issue（Admin Onlyで検出）
+    </button>
+    <button class="res-btn" onclick="filterCards('friction')">
+      <div class="res-dot" style="background:var(--sig-friction)"></div> 生活摩擦シグナル先行
+    </button>
+  </div>
+
+  <!-- Issue Cards -->
+  <div class="issues-grid" id="issuesGrid">
+
+    <!-- Card 1: Silent Issue -->
+    <div class="issue-card" data-type="silent" onclick="openModal('lonely')">
+      <div class="evo-stage-bar stage-growing"></div>
+      <div class="card-top">
+        <div>
+          <div class="resonance-badge res-silent">🔇 Silent Issue</div>
+        </div>
+        <div class="evo-stage">成長期 ↑</div>
+      </div>
+      <div class="issue-title">独居高齢者の孤立・孤独死リスク</div>
+      <div class="issue-desc">救急搬送統計と孤独死届出数の交差点で2ヶ月前に変化点を検出。SNSには現れず、行政データのみが先行シグナルを示している。</div>
+      <div class="signal-indicators">
+        <div class="sig-ind admin active"><div class="s-dot" style="background:var(--sig-admin)"></div>Admin</div>
+        <div class="sig-ind friction inactive"><div class="s-dot" style="background:var(--sig-friction)"></div>摩擦</div>
+        <div class="sig-ind citizen inactive"><div class="s-dot" style="background:var(--sig-citizen)"></div>投稿</div>
+      </div>
+      <div class="impact-row">
+        <div class="impact-score">
+          <div class="impact-num">7.8</div>
+          <div style="display:flex;flex-direction:column;gap:1px">
+            <div class="impact-ci">6.4 — 9.1</div>
+            <div class="impact-stars">
+              <div class="star on"></div><div class="star on"></div><div class="star on"></div>
+              <div class="star off"></div><div class="star off"></div>
+            </div>
+          </div>
+          <div class="impact-suffix">/10</div>
+        </div>
+        <div class="hyp-count">⚗ 仮説 3本 進化中</div>
+      </div>
+    </div>
+
+    <!-- Card 2: Life Friction First -->
+    <div class="issue-card" data-type="friction" onclick="openModal('nursery')">
+      <div class="evo-stage-bar stage-peak"></div>
+      <div class="card-top">
+        <div>
+          <div class="resonance-badge res-friction">💬 生活摩擦先行</div>
+        </div>
+        <div class="evo-stage">臨界点 ⚡</div>
+      </div>
+      <div class="issue-title">保育インフラ不足・待機問題</div>
+      <div class="issue-desc">「幼稚園全然見つからない」「保育の送迎辛すぎ」という生活摩擦テキストが4ヶ月前に急増。その後Admin Dataと市民投稿にも波及し3シグナル共鳴に発展。</div>
+      <div class="signal-indicators">
+        <div class="sig-ind friction active"><div class="s-dot" style="background:var(--sig-friction)"></div>摩擦 (先行)</div>
+        <div class="sig-ind admin active"><div class="s-dot" style="background:var(--sig-admin)"></div>Admin</div>
+        <div class="sig-ind citizen active"><div class="s-dot" style="background:var(--sig-citizen)"></div>投稿</div>
+      </div>
+      <div class="impact-row">
+        <div class="impact-score">
+          <div class="impact-num">8.4</div>
+          <div style="display:flex;flex-direction:column;gap:1px">
+            <div class="impact-ci">7.2 — 9.3</div>
+            <div class="impact-stars">
+              <div class="star on"></div><div class="star on"></div><div class="star on"></div>
+              <div class="star on"></div><div class="star off"></div>
+            </div>
+          </div>
+          <div class="impact-suffix">/10</div>
+        </div>
+        <div class="hyp-count">⚗ 仮説 5本 (2本淘汰済)</div>
+      </div>
+    </div>
+
+    <!-- Card 3: Triple Resonance -->
+    <div class="issue-card" data-type="triple" onclick="openModal('transport')">
+      <div class="evo-stage-bar stage-policy"></div>
+      <div class="card-top">
+        <div>
+          <div class="resonance-badge res-triple">◉ 3シグナル共鳴</div>
+        </div>
+        <div class="evo-stage">政策検討フェーズ</div>
+      </div>
+      <div class="issue-title">公共交通消滅と移動困難</div>
+      <div class="issue-desc">「バス1時間に1本になった」「病院どうやって行くの」という摩擦テキストが起点。救急搬送増加・市民提案500票突破で3シグナル完全共鳴。予算折衝段階へ。</div>
+      <div class="signal-indicators">
+        <div class="sig-ind admin active"><div class="s-dot" style="background:var(--sig-admin)"></div>Admin</div>
+        <div class="sig-ind friction active"><div class="s-dot" style="background:var(--sig-friction)"></div>摩擦</div>
+        <div class="sig-ind citizen active"><div class="s-dot" style="background:var(--sig-citizen)"></div>投稿 ✓500票</div>
+      </div>
+      <div class="impact-row">
+        <div class="impact-score">
+          <div class="impact-num">9.1</div>
+          <div style="display:flex;flex-direction:column;gap:1px">
+            <div class="impact-ci">8.3 — 9.7</div>
+            <div class="impact-stars">
+              <div class="star on"></div><div class="star on"></div><div class="star on"></div>
+              <div class="star on"></div><div class="star on"></div>
+            </div>
+          </div>
+          <div class="impact-suffix">/10</div>
+        </div>
+        <div class="hyp-count">⚗ 仮説 1本 選択</div>
+      </div>
+    </div>
+
+    <!-- Card 4: Silent Issue -->
+    <div class="issue-card" data-type="silent" onclick="openModal('caregiver')">
+      <div class="evo-stage-bar stage-seed"></div>
+      <div class="card-top">
+        <div>
+          <div class="resonance-badge res-silent">🔇 Silent Issue</div>
+        </div>
+        <div class="evo-stage">発芽 🌱</div>
+      </div>
+      <div class="issue-title">介護離職の連鎖・ケアラー疲弊</div>
+      <div class="issue-desc">介護相談件数の変化点を3週間前に検出。既存の政策分類に収まらない新クラスターとして浮上（タクソノミーギャップ検出）。SNS・市民投稿はまだ無反応。</div>
+      <div class="signal-indicators">
+        <div class="sig-ind admin active"><div class="s-dot" style="background:var(--sig-admin)"></div>Admin (新クラスター)</div>
+        <div class="sig-ind friction inactive"><div class="s-dot" style="background:var(--sig-friction)"></div>摩擦</div>
+        <div class="sig-ind citizen inactive"><div class="s-dot" style="background:var(--sig-citizen)"></div>投稿</div>
+      </div>
+      <div class="impact-row">
+        <div class="impact-score">
+          <div class="impact-num">6.2</div>
+          <div style="display:flex;flex-direction:column;gap:1px">
+            <div class="impact-ci">4.1 — 8.3</div>
+            <div class="impact-stars">
+              <div class="star on"></div><div class="star on"></div><div class="star off"></div>
+              <div class="star off"></div><div class="star off"></div>
+            </div>
+          </div>
+          <div class="impact-suffix">/10</div>
+        </div>
+        <div class="hyp-count">⚗ 仮説 2本 初期</div>
+      </div>
+    </div>
+
+    <!-- Card 5: Triple Resonance -->
+    <div class="issue-card" data-type="triple" onclick="openModal('education')">
+      <div class="evo-stage-bar stage-peak"></div>
+      <div class="card-top">
+        <div>
+          <div class="resonance-badge res-triple">◉ 3シグナル共鳴</div>
+        </div>
+        <div class="evo-stage">臨界点 ⚡</div>
+      </div>
+      <div class="issue-title">地域間学力格差の構造化</div>
+      <div class="issue-desc">「塾が遠すぎて通えない」「学校の支援が全然ない」テキストが南部地区に集中。不登校統計と保護者の市民提案が同期して発生。地区別格差が数値で可視化。</div>
+      <div class="signal-indicators">
+        <div class="sig-ind friction active"><div class="s-dot" style="background:var(--sig-friction)"></div>摩擦</div>
+        <div class="sig-ind admin active"><div class="s-dot" style="background:var(--sig-admin)"></div>Admin</div>
+        <div class="sig-ind citizen active"><div class="s-dot" style="background:var(--sig-citizen)"></div>投稿</div>
+      </div>
+      <div class="impact-row">
+        <div class="impact-score">
+          <div class="impact-num">8.0</div>
+          <div style="display:flex;flex-direction:column;gap:1px">
+            <div class="impact-ci">6.8 — 8.9</div>
+            <div class="impact-stars">
+              <div class="star on"></div><div class="star on"></div><div class="star on"></div>
+              <div class="star on"></div><div class="star off"></div>
+            </div>
+          </div>
+          <div class="impact-suffix">/10</div>
+        </div>
+        <div class="hyp-count">⚗ 仮説 4本 競合中</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Hypothesis Evolution Section -->
+  <div class="evo-section">
+    <div class="section-header">
+      <div class="section-title">仮説進化タイムライン — <span>保育インフラ不足</span></div>
+      <div class="section-meta">生まれ・育ち・選ばれ・消える</div>
+    </div>
+    <div class="evo-card">
+      <div class="evo-header">
+        <div class="evo-title">
+          課題「<span class="evo-issue-name">保育インフラ不足</span>」の仮説が進化した軌跡
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:0.75rem;color:var(--text2)">
+          <span>4ヶ月前〜現在</span>
+          <span style="color:var(--hyp-color)">● 5仮説生成 → 2本淘汰 → 3本生存</span>
+        </div>
+      </div>
+      <div class="evo-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px">
+
+          <!-- Left: Timeline -->
+          <div>
+            <div style="font-size:0.75rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px">シグナル検出 → 仮説生成 → 進化</div>
+            <div class="timeline">
+
+              <div class="tl-item">
+                <div class="tl-dot friction"></div>
+                <div class="tl-time">4ヶ月前</div>
+                <div><span class="tl-signal-tag" style="background:rgba(245,158,11,0.12);color:var(--sig-friction)">Signal 2 先行検出</span></div>
+                <div class="tl-label">生活摩擦テキスト急増</div>
+                <div class="tl-detail">「幼稚園全然見つからない」「保育の送迎辛すぎ」が市南部に集中。LLM埋め込みで<em>保育インフラクラスター</em>に射影。</div>
+              </div>
+
+              <div class="tl-item">
+                <div class="tl-dot hyp"></div>
+                <div class="tl-time">3ヶ月半前</div>
+                <div><span class="tl-signal-tag" style="background:rgba(139,92,246,0.12);color:var(--hyp-color)">仮説初期生成</span></div>
+                <div class="tl-label">LLM変異演算子が5仮説を並列生成</div>
+                <div class="tl-detail">対象人口・介入タイミング・地域スコープを変えた5つの変異仮説が競合を開始。</div>
+              </div>
+
+              <div class="tl-item">
+                <div class="tl-dot admin"></div>
+                <div class="tl-time">2ヶ月前</div>
+                <div><span class="tl-signal-tag" style="background:rgba(59,130,246,0.12);color:var(--sig-admin)">Signal 1 共鳴</span></div>
+                <div class="tl-label">Admin Data が仮説Aを支持</div>
+                <div class="tl-detail">待機児童数+31%・保育士求人充足率53%が変化点として検出。仮説A・Cのfitnessが上昇。</div>
+              </div>
+
+              <div class="tl-item">
+                <div class="tl-dot citizen"></div>
+                <div class="tl-time">5週間前</div>
+                <div><span class="tl-signal-tag" style="background:rgba(16,185,129,0.12);color:var(--sig-citizen)">Signal 3 到達</span></div>
+                <div class="tl-label">市民提案 — 500票突破</div>
+                <div class="tl-detail">「保育士給与改善を求める」提案が500票を超え正式審議トリガー。3シグナル完全共鳴。</div>
+              </div>
+
+              <div class="tl-item">
+                <div class="tl-dot feedback"></div>
+                <div class="tl-time">現在進行中</div>
+                <div><span class="tl-signal-tag" style="background:rgba(0,212,255,0.12);color:var(--accent)">フィードバックループ</span></div>
+                <div class="tl-label">代理指標で仮説を継続更新</div>
+                <div class="tl-detail">認可外保育利用率・育休取得率を代理指標として観測中。6ヶ月後に次回フィードバック予定。</div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Right: Hypothesis variants -->
+          <div>
+            <div style="font-size:0.75rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px">仮説の競争・選択・淘汰</div>
+
+            <div class="hyp-variants">
+
+              <div class="hyp-variant survivor">
+                <div class="hyp-rank">生存 #1</div>
+                <div class="hyp-text">「A市南部の保育インフラ不足は、保育士給与水準の低さによる供給制約が主因」</div>
+                <div class="hyp-fitness">
+                  <div class="hyp-score">8.4</div>
+                  <div class="hyp-trend">↑ +2.1</div>
+                  <div class="fitness-mini">
+                    <div class="fitness-bar" style="height:40%"></div>
+                    <div class="fitness-bar" style="height:55%"></div>
+                    <div class="fitness-bar" style="height:65%"></div>
+                    <div class="fitness-bar" style="height:80%"></div>
+                    <div class="fitness-bar peak" style="height:100%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hyp-variant survivor">
+                <div class="hyp-rank">生存 #2</div>
+                <div class="hyp-text">「A市全域の保育不足は、過去5年の人口流入に対して施設整備が遅延したことが主因」</div>
+                <div class="hyp-fitness">
+                  <div class="hyp-score">7.1</div>
+                  <div class="hyp-trend">↑ +0.8</div>
+                  <div class="fitness-mini">
+                    <div class="fitness-bar" style="height:50%"></div>
+                    <div class="fitness-bar" style="height:55%"></div>
+                    <div class="fitness-bar" style="height:60%"></div>
+                    <div class="fitness-bar" style="height:65%"></div>
+                    <div class="fitness-bar peak" style="height:71%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hyp-variant survivor">
+                <div class="hyp-rank">生存 #3</div>
+                <div class="hyp-text">「共働き世帯の増加タイミングと、育休明け復職時期（4月集中）に需給ミスマッチが発生している」</div>
+                <div class="hyp-fitness">
+                  <div class="hyp-score">6.3</div>
+                  <div class="hyp-trend">→ ±0.1</div>
+                  <div class="fitness-mini">
+                    <div class="fitness-bar" style="height:60%"></div>
+                    <div class="fitness-bar" style="height:58%"></div>
+                    <div class="fitness-bar" style="height:62%"></div>
+                    <div class="fitness-bar" style="height:61%"></div>
+                    <div class="fitness-bar peak" style="height:63%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hyp-variant eliminated">
+                <div class="hyp-rank dead">淘汰 #4</div>
+                <div class="hyp-text">「外国籍家庭の保育需要増加が供給逼迫を引き起こしている」（データ不足・仮説支持なし）</div>
+                <div class="hyp-fitness">
+                  <div class="hyp-score dead">2.1</div>
+                  <div class="hyp-trend down">↓ −3.4</div>
+                </div>
+              </div>
+
+              <div class="hyp-variant eliminated">
+                <div class="hyp-rank dead">淘汰 #5</div>
+                <div class="hyp-text">「規制緩和による認可外増加が保育の質低下への不信感を生んでいる」（Signal 3との逆相関）</div>
+                <div class="hyp-fitness">
+                  <div class="hyp-score dead">1.8</div>
+                  <div class="hyp-trend down">↓ −4.1</div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Issue Nexus Map -->
+  <div class="nexus-section">
+    <div class="section-header">
+      <div class="section-title">Issue Nexus Map — <span>課題の因果ネットワーク</span></div>
+      <div class="section-meta">レバレッジポイント: 介護・保育への介入が複数課題を連鎖改善</div>
+    </div>
+    <div class="nexus-card">
+      <div class="nexus-header">
+        <div style="font-size:0.85rem;color:var(--text2)">ノードをドラッグ・クリックで詳細表示。矢印は因果・相関関係</div>
+        <div style="display:flex;gap:12px;font-size:0.72rem;color:var(--text2)">
+          <span><span style="color:var(--sig-admin)">●</span> Silent Issue</span>
+          <span><span style="color:var(--sig-friction)">●</span> 生活摩擦先行</span>
+          <span><span style="color:var(--accent)">●</span> 3シグナル共鳴</span>
+        </div>
+      </div>
+      <canvas id="nexusCanvas"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modalContent">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+// ── Modal Data ──
+const modalData = {
+  lonely: {
+    title: '独居高齢者の孤立・孤独死リスク',
+    resonance: 'Silent Issue（Admin Dataのみ先行検出）',
+    stage: '成長期',
+    impactNum: '7.8',
+    impactCI: '6.4 — 9.1',
+    stars: 3,
+    axes: [
+      { label: 'GDP損失換算', val: '7.2', pct: 72, color: '#3b82f6' },
+      { label: 'QALY損失推定', val: '8.4', pct: 84, color: '#8b5cf6' },
+      { label: '財政コスト', val: '6.9', pct: 69, color: '#f59e0b' },
+      { label: '社会的不公平性', val: '8.8', pct: 88, color: '#ef4444' }
+    ],
+    sources: ['孤独死届出数 (月次)', '救急搬送統計', '独居世帯比率', '地域活動参加率'],
+    desc: '2ヶ月前に救急搬送統計と孤独死届出数の交差点で変化点を自動検出。SNSへの露出なし・市民投稿なし——典型的なSilent Issueパターン。声を上げられない人々が行政データにのみ痕跡を残している。',
+    uncertainty: '医療統計の地域カバレッジが71%。主な不確実性は施設外独居高齢者の実態把握。'
+  },
+  nursery: {
+    title: '保育インフラ不足・待機問題',
+    resonance: '生活摩擦先行 → 3シグナル完全共鳴',
+    stage: '臨界点',
+    impactNum: '8.4',
+    impactCI: '7.2 — 9.3',
+    stars: 4,
+    axes: [
+      { label: 'GDP損失換算', val: '8.1', pct: 81, color: '#3b82f6' },
+      { label: 'QALY損失推定', val: '7.9', pct: 79, color: '#8b5cf6' },
+      { label: '財政コスト', val: '8.6', pct: 86, color: '#f59e0b' },
+      { label: '社会的不公平性', val: '9.0', pct: 90, color: '#ef4444' }
+    ],
+    sources: ['待機児童数 (月次)', '保育士求人充足率', 'SNS生活摩擦テキスト', '市民参加ポータル'],
+    desc: '「幼稚園全然見つからない」「保育の送迎辛すぎ」という生活摩擦テキストが最初に検出。2ヶ月後にAdmin Dataが追随し、市民提案500票突破で3シグナル完全共鳴。仮説5本から3本が生存中。',
+    uncertainty: '季節性変動（4月復職集中）の分離が課題。育休制度変更の影響を分解中。'
+  },
+  transport: {
+    title: '公共交通消滅と移動困難',
+    resonance: '3シグナル完全共鳴',
+    stage: '政策検討フェーズ',
+    impactNum: '9.1',
+    impactCI: '8.3 — 9.7',
+    stars: 5,
+    axes: [
+      { label: 'GDP損失換算', val: '8.8', pct: 88, color: '#3b82f6' },
+      { label: 'QALY損失推定', val: '9.3', pct: 93, color: '#8b5cf6' },
+      { label: '財政コスト', val: '9.0', pct: 90, color: '#f59e0b' },
+      { label: '社会的不公平性', val: '9.4', pct: 94, color: '#ef4444' }
+    ],
+    sources: ['救急搬送統計', 'バス路線廃止届出', 'SNS生活摩擦テキスト', '市民参加ポータル 512票'],
+    desc: '最も成熟した課題。3シグナルがすべて一致し、信頼区間も最も狭い。仮説が1本に収束し、予算折衝フェーズへ移行。高齢者×交通弱者×医療アクセスの三重交差点として特定。',
+    uncertainty: '代替交通手段（MaaS・デマンド交通）の効果推定に不確実性あり。'
+  },
+  caregiver: {
+    title: '介護離職の連鎖・ケアラー疲弊',
+    resonance: 'Silent Issue（タクソノミーギャップ新クラスター）',
+    stage: '発芽期',
+    impactNum: '6.2',
+    impactCI: '4.1 — 8.3',
+    stars: 2,
+    axes: [
+      { label: 'GDP損失換算', val: '6.8', pct: 68, color: '#3b82f6' },
+      { label: 'QALY損失推定', val: '6.1', pct: 61, color: '#8b5cf6' },
+      { label: '財政コスト', val: '5.9', pct: 59, color: '#f59e0b' },
+      { label: '社会的不公平性', val: '6.0', pct: 60, color: '#ef4444' }
+    ],
+    sources: ['介護相談件数', '介護保険利用統計'],
+    desc: '教師なしクラスタリングが既存の政策分類に収まらないパターンを検出（タクソノミーギャップ）。2010年時点ではケアラー疲弊は政策カテゴリーとして存在しなかった——このシステムが新カテゴリー候補として浮上させた事例。',
+    uncertainty: 'データ不足。信頼区間が広い（±2.1）。追加データソースの探索中。'
+  },
+  education: {
+    title: '地域間学力格差の構造化',
+    resonance: '3シグナル共鳴',
+    stage: '臨界点',
+    impactNum: '8.0',
+    impactCI: '6.8 — 8.9',
+    stars: 4,
+    axes: [
+      { label: 'GDP損失換算', val: '7.8', pct: 78, color: '#3b82f6' },
+      { label: 'QALY損失推定', val: '8.2', pct: 82, color: '#8b5cf6' },
+      { label: '財政コスト', val: '7.6', pct: 76, color: '#f59e0b' },
+      { label: '社会的不公平性', val: '9.2', pct: 92, color: '#ef4444' }
+    ],
+    sources: ['不登校件数 (地区別)', '就学援助申請率', 'SNS生活摩擦テキスト', '市民参加ポータル'],
+    desc: '「塾が遠すぎて通えない」テキストが南部地区に集中して検出。不登校統計の地区間格差が統計的に有意（p<0.01）。社会的不公平性スコアが最も高く、予算優先度上位候補。',
+    uncertainty: '塾アクセス vs. 家庭環境の因果分解が困難。準実験設計での検証が必要。'
+  }
+};
+
+function openModal(id) {
+  const d = modalData[id];
+  if (!d) return;
+  const starsHtml = Array.from({length:5},(_,i)=>
+    `<div class="star ${i<d.stars?'on':'off'}"></div>`).join('');
+  const axesHtml = d.axes.map(a=>`
+    <div class="impact-axis">
+      <div class="axis-label">${a.label}</div>
+      <div class="axis-bar"><div class="axis-fill" style="width:${a.pct}%;background:${a.color}"></div></div>
+      <div class="axis-val">${a.val} / 10</div>
+    </div>`).join('');
+  const sourcesHtml = d.sources.map(s=>`<span class="ds-badge">${s}</span>`).join('');
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="modal-title">${d.title}</div>
+    <div class="modal-meta">${d.resonance} ・ フェーズ：${d.stage}</div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">Impact Score</div>
+      <div class="impact-detail">
+        <div class="impact-big">
+          <div class="num">${d.impactNum}</div>
+          <div class="ci">信頼区間 ${d.impactCI}</div>
+          <div style="display:flex;gap:2px;margin-left:4px">${starsHtml}</div>
+        </div>
+        <div class="impact-axes">${axesHtml}</div>
+        <div style="margin-top:12px;font-size:0.73rem;color:var(--text2)">⚠ 主な不確実性：${d.uncertainty}</div>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">概要</div>
+      <div style="font-size:0.83rem;color:var(--text2);line-height:1.65">${d.desc}</div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">データソース</div>
+      <div class="data-source-row">${sourcesHtml}</div>
+    </div>
+
+    <div style="font-size:0.72rem;color:rgba(139,92,246,0.6);margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+      ⚗ Weight Declaration: 4軸の重みは市議会複数会派＋市民社会合議体により設定（v1.2、公開済）
+    </div>
+  `;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+// ── Filter ──
+function filterCards(type) {
+  document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.querySelectorAll('.issue-card').forEach(card => {
+    if (type === 'all' || card.dataset.type === type) {
+      card.style.display = '';
+    } else {
+      card.style.display = 'none';
+    }
+  });
+}
+
+// ── Issue Nexus Map (Canvas) ──
+const canvas = document.getElementById('nexusCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); drawNexus(); });
+
+const nodes = [
+  { id: 0, label: '孤独死リスク', x: 0.5, y: 0.2, r: 36, color: '#3b82f6', type: 'silent', sub: 'Silent Issue' },
+  { id: 1, label: '保育インフラ不足', x: 0.2, y: 0.45, r: 42, color: '#f59e0b', type: 'friction', sub: '摩擦先行' },
+  { id: 2, label: '公共交通消滅', x: 0.78, y: 0.42, r: 44, color: '#00d4ff', type: 'triple', sub: '3シグナル' },
+  { id: 3, label: '介護離職', x: 0.35, y: 0.75, r: 30, color: '#3b82f6', type: 'silent', sub: '発芽期' },
+  { id: 4, label: '学力格差', x: 0.65, y: 0.78, r: 34, color: '#00d4ff', type: 'triple', sub: '3シグナル' },
+  { id: 5, label: '高齢者外出困難', x: 0.82, y: 0.68, r: 26, color: '#8b5cf6', type: 'friction', sub: '関連課題' },
+  { id: 6, label: '地域コミュニティ希薄化', x: 0.15, y: 0.72, r: 24, color: '#8b5cf6', type: 'friction', sub: '関連課題' },
+];
+
+const edges = [
+  { from: 3, to: 0, label: '→ 孤立加速', strength: 0.8 },
+  { from: 2, to: 0, label: '→ 外出困難', strength: 0.6 },
+  { from: 2, to: 5, label: '直接因果', strength: 0.9 },
+  { from: 5, to: 0, label: '→ 孤立', strength: 0.5 },
+  { from: 1, to: 3, label: '→ 復職断念', strength: 0.7 },
+  { from: 1, to: 4, label: '→ 教育格差', strength: 0.5 },
+  { from: 3, to: 6, label: '→ 孤立', strength: 0.6 },
+  { from: 6, to: 0, label: '→ 孤立深化', strength: 0.7 },
+  { from: 4, to: 3, label: '将来的影響', strength: 0.4 },
+];
+
+let hoveredNode = null;
+let dragNode = null;
+let dragOffset = { x: 0, y: 0 };
+
+function getNodePos(node) {
+  return { x: node.x * canvas.width, y: node.y * canvas.height };
+}
+
+function drawNexus() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw edges
+  edges.forEach(e => {
+    const from = getNodePos(nodes[e.from]);
+    const to = getNodePos(nodes[e.to]);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    const nx = dx/dist, ny = dy/dist;
+
+    // Arrow
+    const sx = from.x + nx * nodes[e.from].r;
+    const ex = to.x - nx * nodes[e.to].r;
+    const sy = from.y + ny * nodes[e.from].r;
+    const ey = to.y - ny * nodes[e.to].r;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,255,255,${e.strength * 0.15})`;
+    ctx.lineWidth = e.strength * 2;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Arrowhead
+    const angle = Math.atan2(ey - sy, ex - sx);
+    ctx.fillStyle = `rgba(255,255,255,${e.strength * 0.25})`;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - 10*Math.cos(angle-0.3), ey - 10*Math.sin(angle-0.3));
+    ctx.lineTo(ex - 10*Math.cos(angle+0.3), ey - 10*Math.sin(angle+0.3));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Draw nodes
+  nodes.forEach(node => {
+    const { x, y } = getNodePos(node);
+    const isHovered = hoveredNode === node.id;
+    const r = node.r + (isHovered ? 4 : 0);
+
+    // Glow
+    const grd = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
+    grd.addColorStop(0, node.color + '40');
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(x, y, r * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // Circle
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = node.color + '22';
+    ctx.fill();
+    ctx.strokeStyle = node.color + (isHovered ? 'dd' : '88');
+    ctx.lineWidth = isHovered ? 2.5 : 1.5;
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = '#e8eaf6';
+    ctx.font = `${isHovered ? 600 : 500} ${Math.max(10, r * 0.32)}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = node.label.split('・').flatMap(w => {
+      if (w.length > 6) return [w.slice(0,6), w.slice(6)];
+      return [w];
+    });
+    if (node.label.length <= 7) {
+      ctx.fillText(node.label, x, y);
+    } else {
+      const words = node.label.length > 8 ? [node.label.slice(0,4), node.label.slice(4)] : [node.label];
+      words.forEach((w, i) => ctx.fillText(w, x, y + (i - (words.length-1)/2) * 14));
+    }
+
+    // Sub label
+    ctx.font = `400 9px Inter`;
+    ctx.fillStyle = node.color + 'bb';
+    ctx.fillText(node.sub, x, y + r + 13);
+  });
+}
+
+// Mouse interaction
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+  if (dragNode !== null) {
+    nodes[dragNode].x = (mx + dragOffset.x) / canvas.width;
+    nodes[dragNode].y = (my + dragOffset.y) / canvas.height;
+    nodes[dragNode].x = Math.max(0.05, Math.min(0.95, nodes[dragNode].x));
+    nodes[dragNode].y = Math.max(0.05, Math.min(0.95, nodes[dragNode].y));
+    drawNexus();
+    return;
+  }
+
+  let found = null;
+  nodes.forEach(n => {
+    const { x, y } = getNodePos(n);
+    if (Math.hypot(mx - x, my - y) < n.r + 8) found = n.id;
+  });
+  if (found !== hoveredNode) {
+    hoveredNode = found;
+    canvas.style.cursor = found !== null ? 'pointer' : 'default';
+    drawNexus();
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+  nodes.forEach(n => {
+    const { x, y } = getNodePos(n);
+    if (Math.hypot(mx - x, my - y) < n.r + 8) {
+      dragNode = n.id;
+      dragOffset.x = x - mx;
+      dragOffset.y = y - my;
+      canvas.style.cursor = 'grabbing';
+    }
+  });
+});
+
+canvas.addEventListener('mouseup', () => {
+  dragNode = null;
+  canvas.style.cursor = hoveredNode !== null ? 'pointer' : 'default';
+});
+
+canvas.addEventListener('mouseleave', () => { dragNode = null; });
+
+// Initial draw
+requestAnimationFrame(drawNexus);
+
+// Subtle animation
+let animFrame;
+function animateNexus() {
+  nodes.forEach((n, i) => {
+    n.y += Math.sin(Date.now() * 0.0005 + i * 1.2) * 0.00015;
+    n.x += Math.cos(Date.now() * 0.0004 + i * 0.9) * 0.00008;
+  });
+  drawNexus();
+  animFrame = requestAnimationFrame(animateNexus);
+}
+animateNexus();
+</script>
+</body>
+</html>
